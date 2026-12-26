@@ -1,0 +1,31 @@
+"""The control room screen. Run with:  streamlit run app.py
+This starter only draws the normal grid. You add the fault, the restoration and the alarms.
+"""
+import matplotlib.pyplot as plt
+import streamlit as st
+
+from grid import LINES, NORMAL, POSITION, TIES
+
+
+def draw(closed, live, faulted_line=None):
+    fig, ax = plt.subplots(figsize=(11, 4.5))
+    for i, (a, b) in LINES.items():
+        (x1, y1), (x2, y2) = POSITION[a], POSITION[b]
+        on = i in closed and a in live and b in live
+        colour = "#c0392b" if i == faulted_line else "#1e8449" if on else "#b8b8b8"
+        mid = (11.5, -1) if i == 33 else ((x1 + x2) / 2, (y1 + y2) / 2)      # bend tie 33 clear of the main line
+        ax.plot([x1, mid[0], x2], [y1, mid[1], y2], color=colour, lw=2.5 if on or i == faulted_line else 1.2,
+                ls="-" if i in closed or i == faulted_line else "--", zorder=1)
+        if i in TIES or i == faulted_line:
+            ax.text(*mid, str(i), fontsize=8, color=colour, ha="center",
+                    bbox=dict(fc="white", ec="none", pad=1))
+    for bus, (x, y) in POSITION.items():
+        ax.scatter(x, y, s=230, zorder=2, color="#f4c542" if bus in live else "#4a4a4a", edgecolor="#333333")
+        ax.text(x, y, str(bus), ha="center", va="center", fontsize=8, zorder=3,
+                color="black" if bus in live else "white")
+    ax.axis("off")
+    return fig
+
+
+st.title("Relight control room")
+st.pyplot(draw(NORMAL, set(range(33))))
