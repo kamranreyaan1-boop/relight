@@ -14,7 +14,19 @@ def live_buses(closed):
     Hint: start with {0}. Keep adding the far end of any closed line that touches the set,
     until nothing new gets added.
     """
-    raise NotImplementedError
+    live = {0}
+    changed = True
+    while changed:
+        changed = False
+        for line in closed:
+            a, b = LINES[line]
+            if a in live and b not in live:
+                live.add(b)
+                changed = True
+            elif b in live and a not in live:
+                live.add(a)
+                changed = True
+    return live
 
 
 def find_fault(flags):
@@ -22,23 +34,44 @@ def find_fault(flags):
 
     Hint: the fault is on the last flagged line. No other flagged line starts where it ends.
     """
-    raise NotImplementedError
-
+    starts = set()
+    for line in flags:
+        a, b = LINES[line]
+        starts.add(a)            # the end nearer the substation
+    for line in flags:
+        a, b = LINES[line]
+        if b not in starts:      # no flagged line starts at the far end
+            return line
 
 def within_limits(closed):
     """Return True if every live bus is at V_MIN or higher and no line is over MAX_AMPS.
 
     Hint: call solve(closed, live). It returns None when there is no solution.
     """
-    raise NotImplementedError
-
+    result = solve(closed, live_buses(closed))
+    if result is None:                      # voltage collapsed, so not safe
+        return False
+    voltages, amps = result
+    for bus in voltages:
+        if voltages[bus] < V_MIN:           # this bus is too low
+            return False
+    for line in amps:
+        if amps[line] > MAX_AMPS[line]:     # this line is overloaded
+            return False
+    return True
 
 def usable_ties(closed):
     """Return the ties that join a live bus to a dark bus.
 
     Hint: a tie between two live buses makes a loop. A tie between two dark buses does nothing.
     """
-    raise NotImplementedError
+    live = live_buses(closed)
+    result = []
+    for tie in TIES:
+        a, b = LINES[tie]
+        if (a in live) != (b in live):      # exactly one end has power
+            result.append(tie)
+    return result
 
 
 def restore(faulted_line):
@@ -50,9 +83,25 @@ def restore(faulted_line):
     4. Return the choice with the highest lowest voltage. If none works, return the
        grid with only the faulted line open.
     """
-    raise NotImplementedError
+    isolated = set(NORMAL) - {faulted_line}
+    best = isolated                         # used if no tie is safe
+    best_voltage = 0
+    for tie in usable_ties(isolated):
+        option = isolated | {tie}
+        if not within_limits(option):
+            continue
+        voltages, amps = solve(option, live_buses(option))
+        lowest = min(voltages.values())
+        if lowest > best_voltage:
+            best = option
+            best_voltage = lowest
+    return best
 
 
 def restored_kw(closed, faulted_line):
     """Return (kW that lost power, kW brought back)."""
-    raise NotImplementedError
+    dark = live_buses(NORMAL) - live_buses(set(NORMAL) - {faulted_line})
+    back = dark & live_buses(closed)
+    lost_kw = sum(LOAD_KW[bus] for bus in dark)
+    back_kw = sum(LOAD_KW[bus] for bus in back)
+    return lost_kw, back_kw

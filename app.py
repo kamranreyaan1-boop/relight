@@ -4,8 +4,8 @@ This starter only draws the normal grid. You add the fault, the restoration and 
 import matplotlib.pyplot as plt
 import streamlit as st
 
-from grid import LINES, NORMAL, POSITION, TIES
-
+from grid import LINES, NORMAL, POSITION, TIES, V_MIN, fault_flags, solve
+from restore import find_fault, live_buses, restore, restored_kw, usable_ties, within_limits
 
 def draw(closed, live, faulted_line=None):
     fig, ax = plt.subplots(figsize=(11, 4.5))
@@ -28,4 +28,43 @@ def draw(closed, live, faulted_line=None):
 
 
 st.title("Relight control room")
-st.pyplot(draw(NORMAL, set(range(33))))
+broken = st.selectbox("Break a power line", sorted(NORMAL), index=5)
+
+fault = find_fault(fault_flags(broken))
+isolated = set(NORMAL) - {fault}
+healed = restore(fault)
+lost, back = restored_kw(healed, fault)
+
+st.subheader("1. Fault isolated")
+st.pyplot(draw(isolated, live_buses(isolated), fault))
+
+st.subheader("2. Power restored")
+st.pyplot(draw(healed, live_buses(healed), fault))
+
+used = healed & TIES
+voltages, amps = solve(healed, live_buses(healed))
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Power lost", f"{lost:,.0f} kW")
+c2.metric("Power restored", f"{back:,.0f} kW")
+c3.metric("Tie used", str(min(used)) if used else "None")
+c4.metric("Lowest voltage", f"{min(voltages.values()):.3f}")
+
+st.subheader("Decision log")
+st.write(f"Fault found on line {fault}. Its switch is open.")
+for tie in sorted(usable_ties(isolated)):
+    option = isolated | {tie}
+    result = solve(option, live_buses(option))
+    if result is None:
+        st.write(f"Tie {tie}: rejected, voltage collapsed")
+        continue
+    lowest = min(result[0].values())
+    if tie in used:
+        st.write(f"Tie {tie}: **chosen**, lowest voltage {lowest:.3f}")
+    elif within_limits(option):
+        st.write(f"Tie {tie}: safe, but not the best, lowest voltage {lowest:.3f}")
+    elif lowest < V_MIN:
+        st.write(f"Tie {tie}: rejected, voltage too low at {lowest:.4f}")
+    else:
+        st.write(f"Tie {tie}: rejected, a line is overloaded")
+if not used:
+    st.warning("No single tie can safely restore this area.")
