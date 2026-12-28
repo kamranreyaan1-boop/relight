@@ -1,6 +1,6 @@
 # Relight: self-healing grid simulator
 
-Link to App: https://relight-kfuhhbaszkbgubykxz4qwz.streamlit.app/
+Link to try the App: https://relight-kfuhhbaszkbgubykxz4qwz.streamlit.app/
 
 Break a power line on a simulated 33-bus distribution grid. The program finds the fault, isolates it, and restores power through backup lines called ties.
 
