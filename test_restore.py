@@ -49,3 +49,14 @@ def test_6_restored_kw():
     assert lost == pytest.approx(90) and back == pytest.approx(90)
     lost, back = r.restored_kw(r.restore(2), 2)
     assert lost == pytest.approx(2235) and back == pytest.approx(0)
+
+def test_7_restore_split():
+    closed = set(r.restore_split(2))
+    lost, back = r.restored_kw(closed, 2)
+    assert back == pytest.approx(2235)                     # everything comes back
+    assert r.restore_split(5) == r.restore(5)              # one tie is enough, so no split
+    for line in (1, 2, 21, 28):
+        closed = set(r.restore_split(line))
+        assert line not in closed
+        assert r.within_limits(closed)
+        assert not r.has_loop(closed)

@@ -5,6 +5,7 @@ Words used here:
   live     a set of bus numbers that have power
   dark     a set of bus numbers that do not
 """
+from itertools import combinations
 from grid import LINES, LOAD_KW, MAX_AMPS, NORMAL, TIES, V_MIN, solve
 
 
@@ -105,3 +106,38 @@ def restored_kw(closed, faulted_line):
     lost_kw = sum(LOAD_KW[bus] for bus in dark)
     back_kw = sum(LOAD_KW[bus] for bus in back)
     return lost_kw, back_kw
+def has_loop(closed):
+    """Return True if the live part of the grid contains a loop."""
+    live = live_buses(closed)
+    live_lines = [line for line in closed if LINES[line][0] in live]
+    return len(live_lines) != len(live) - 1
+
+
+def restore_split(faulted_line):
+    """Return the best set of closed lines, using up to two ties and one extra open line."""
+    best = restore(faulted_line)
+    lost, best_kw = restored_kw(best, faulted_line)
+    if best_kw == lost:                     # one tie already fixes everything
+        return best
+
+    isolated = set(NORMAL) - {faulted_line}
+    dark = live_buses(NORMAL) - live_buses(isolated)
+    dark_lines = [line for line in isolated if LINES[line][0] in dark]
+    choices = [{tie} for tie in TIES] + [set(pair) for pair in combinations(TIES, 2)]
+
+    best_voltage = 0
+    for line in dark_lines:
+        for ties in choices:
+            option = (isolated - {line}) | ties
+            lost, back = restored_kw(option, faulted_line)
+            if back == 0 or back < best_kw or has_loop(option):
+                continue
+            if not within_limits(option):
+                continue
+            voltages, amps = solve(option, live_buses(option))
+            lowest = min(voltages.values())
+            if back > best_kw or lowest > best_voltage:
+                best = option
+                best_kw = back
+                best_voltage = lowest
+    return best
