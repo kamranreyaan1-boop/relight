@@ -24,6 +24,7 @@ TOTAL_KW = sum(LOAD_KW.values())
 V_MIN = 0.90                                                       # lowest voltage allowed (1.0 = normal)
 MAX_AMPS = {line: 400 if line <= 4 else 200 for line in LINES}     # thicker wire near the substation
 
+LOAD_LEVEL = 1.0      # 1.0 = full load. study.py changes this.
 
 def solve(closed, live):
     """Power flow with these lines closed and these buses live.
@@ -35,6 +36,7 @@ def solve(closed, live):
     net.line["in_service"] = [i in closed and LINES[i][0] in live and LINES[i][1] in live for i in net.line.index]
     net.bus["in_service"] = [b in live for b in net.bus.index]
     net.load["in_service"] = net.load.bus.isin(list(live))
+    net.load["scaling"] = LOAD_LEVEL
     try:
         pp.runpp(net, numba=False)
     except pp.LoadflowNotConverged:
